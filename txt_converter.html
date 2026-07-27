@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>커스텀 텍스트 일괄 변환기</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* ==========================================
+       [UXUI Typography Rule] - 3가지 폰트 크기 제한
+       Large  : 18px (타이틀, 헤더)
+       Medium : 14px (본문, 버튼, 입력창, 기본 텍스트)
+       Small  : 12px (칩, 캡션, 보조 정보)
+    ========================================== */
+
+    body {
+      max-width: 950px;
+      margin: 30px auto;
+      padding: 20px;
+      background-color: #f8f9fa;
+      color: #333;
+      font-size: 14px; /* Medium */
+      line-height: 1.5;
+    }
+
+    .header-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    
+    h2 {
+      margin: 0;
+      color: #111;
+      font-size: 18px; /* Large */
+      font-weight: 700;
+    }
+    
+    .icon-btn-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* 공통 아이콘 버튼 스타일 (도움말/전구 완전 통일) */
+    .header-icon-btn {
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      padding: 0;
+    }
+    .header-icon-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+    .header-icon-btn:hover {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    
+    .section-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+      font-size: 14px; /* Medium */
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .custom-preset-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 15px;
+      padding: 10px;
+      background: #f1f5f9;
+      border-radius: 6px;
+      min-height: 48px;
+      align-items: center;
+    }
+    .custom-preset-chip {
+      background: #ffffff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 12px; /* Small */
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .custom-preset-chip:hover { background: #eff6ff; }
+    
+    .chip-del-btn {
+      color: #ef4444;
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+    }
+    .chip-del-btn svg {
+      width: 12px;
+      height: 12px;
+      fill: currentColor;
+    }
+    .chip-del-btn:hover { color: #dc2626; }
+
+    .rule-item {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+      padding: 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+    }
+    .rule-item input[type="text"] {
+      padding: 8px 12px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      flex: 1;
+      font-size: 14px; /* Medium */
+    }
+    .rule-explanation {
+      display: none;
+      width: 100%;
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 4px;
+      background: #eff6ff;
+      color: #475569;
+      font-size: 12px; /* Small */
+      line-height: 1.5;
+    }
+    .rule-explanation.is-visible { display: block; }
+    .regex-guide-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #475569;
+      font-size: 12px; /* Small */
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+    .regex-guide-toggle input {
+      appearance: none;
+      width: 30px;
+      height: 18px;
+      margin: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.2s ease;
+    }
+    .regex-guide-toggle input::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+    .regex-guide-toggle input:checked { background: #2563eb; }
+    .regex-guide-toggle input:checked::after { transform: translateX(12px); }
+    .arrow { font-weight: 700; color: #64748b; font-size: 14px; /* Medium */ }
+    
+    .btn-small {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12px; /* Small */
+    }
+    .btn-add { background: #10b981; color: white; }
+    .btn-save { background: #8b5cf6; color: white; }
+    .btn-remove { background: #ef4444; color: white; }
+    
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 14px; /* Medium */
+    }
+    
+    .textbox-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+
+    .textbox-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .textbox-label {
+      font-weight: 700;
+      font-size: 14px; /* Medium */
+    }
+
+    .btn-action-small {
+      padding: 4px 8px;
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #334155;
+      border-radius: 4px;
+      font-size: 12px; /* Small */
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-action-small:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .btn-copy {
+      background: #eff6ff;
+      color: #2563eb;
+      border-color: #bfdbfe;
+    }
+    .btn-copy:hover {
+      background: #dbeafe;
+    }
+
+    textarea {
+      width: 100%;
+      height: 320px;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      resize: vertical;
+      font-size: 14px; /* Medium */
+      line-height: 1.5;
+    }
+    
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px; /* Medium */
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-submit:hover { background-color: #1d4ed8; }
+    .empty-msg { color: #94a3b8; font-size: 12px; /* Small */ }
+
+    /* 모달 레이아웃 및 텍스트 줄바꿈 방지 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: white;
+      width: 90%;
+      max-width: 800px; /* 폭 확장으로 여유공간 확보 */
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      max-height: 85vh;
+      overflow-y: auto;
+      position: relative;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .modal-header h3 {
+      margin: 0;
+      color: #1e293b;
+      font-size: 18px; /* Large */
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-header h3 svg {
+      width: 20px;
+      height: 20px;
+      fill: #2563eb;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .close-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+    .close-btn:hover { color: #0f172a; background: #f1f5f9; }
+
+    .guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px; /* Small */
+      text-align: left;
+    }
+    .guide-table th, .guide-table td {
+      padding: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .guide-table th {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
+    }
+    .guide-table code {
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      color: #0f172a;
+      font-size: 12px; /* Small */
+    }
+    .btn-apply-guide {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px; /* Small */
+      font-weight: 600;
+    }
+    .btn-apply-guide:hover { background: #2563eb; }
+
+    /* 치트시트 모달 그리드 & 줄바꿈 처리 개선 */
+    .cheat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); /* 최소 너비 확장 */
+      gap: 12px;
+    }
+    .cheat-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      font-size: 12px; /* Small */
+    }
+    .cheat-item code {
+      background: #eff6ff;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-weight: 700;
+      color: #2563eb;
+      min-width: 52px;
+      text-align: center;
+      font-size: 12px; /* Small */
+      white-space: nowrap; /* 코드 부분 줄바꿈 방지 */
+    }
+    .cheat-desc {
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap; /* 설명 글자 줄바꿈 완전 방지 */
+      flex-shrink: 0;
+    }
+    .cheat-ex {
+      color: #64748b;
+      font-size: 12px; /* Small */
+      border-left: 2px solid #cbd5e1;
+      padding-left: 10px;
+      white-space: nowrap; /* 예시 글자 줄바꿈 방지 */
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header-container">
+    <h2>커스텀 텍스트 일괄 변환기</h2>
+    <div class="icon-btn-group">
+      <!-- 도움말 버튼 (?) 고화질 선명한 SVG -->
+      <button class="header-icon-btn" onclick="openHelpModal()" title="정규식 완성 예시 가이드">
+        <svg viewBox="0 0 16 16">
+          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+          <path d="M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286zm1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.028-.94-.585 0-1.01.388-1.01.94z"/>
+        </svg>
+      </button>
+      <!-- 전구 버튼 (💡) 선명한 전구 형태 SVG -->
+      <button class="header-icon-btn" onclick="openBulbModal()" title="정규식 필수 기호 및 예시">
+        <svg viewBox="0 0 16 16">
+          <path d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13a.5.5 0 0 1 0 1 .5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1 0-1 .5.5 0 0 1 0-1 .5.5 0 0 1-.46-.302l-.761-1.77a1.964 1.964 0 0 0-.453-.618A5.984 5.984 0 0 1 2 6zm6-5a5 5 0 0 0-3.479 8.592c.263.254.483.525.64.815l.72 1.674h4.238l.72-1.674c.157-.29.377-.561.64-.815A5 5 0 0 0 8 1z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      <span>내 맞춤 규칙 목록 (클릭시 자동 적용)</span>
+    </div>
+    
+    <div class="custom-preset-list" id="presetList">
+      <span class="empty-msg">저장된 규칙이 없습니다. 자주 쓰는 규칙을 등록해 보세요!</span>
+    </div>
+
+    <div class="section-title" style="margin-top:20px;">
+      <span>현재 적용할 변환 규칙</span>
+      <label class="regex-guide-toggle" title="각 정규식의 뜻을 규칙 아래에 표시합니다.">
+        <input type="checkbox" id="regexGuideToggle" checked onchange="setRegexGuideVisibility(this.checked)">
+        정규식 해석 표시
+      </label>
+    </div>
+
+    <div id="rulesContainer">
+      <!-- 변환 규칙 입력 줄 -->
+    </div>
+
+    <div class="button-group">
+      <button class="btn-small btn-add" onclick="addRule()">+ 규칙 줄 추가</button>
+      <button class="btn-small btn-save" onclick="saveCurrentRules()">★ 현재 규칙 내 목록에 저장</button>
+    </div>
+
+    <!-- 옵션 체크박스 영역 -->
+    <div class="checkbox-group">
+      <label><input type="checkbox" id="reduceLineBreaks" checked> 연속된 빈 줄 정리 (문단 사이 빈 줄 1개 남기기)</label>
+      <label><input type="checkbox" id="removeAllEmptyLines"> 빈 줄 완전히 없애기 (엔터 1개만 남김)</label>
+      <label><input type="checkbox" id="trimSpaces"> 각 줄 앞뒤 공백 제거</label>
+    </div>
+  </div>
+
+  <div class="textbox-container">
+    <div>
+      <div class="textbox-header">
+        <span class="textbox-label">원본 텍스트</span>
+        <button class="btn-action-small" onclick="clearInputText()">지우기</button>
+      </div>
+      <textarea id="inputText" placeholder="여기에 텍스트를 입력하세요..."></textarea>
+    </div>
+    <div>
+      <div class="textbox-header">
+        <span class="textbox-label">변환 결과</span>
+        <button class="btn-action-small btn-copy" onclick="copyOutputText()">복사하기</button>
+      </div>
+      <textarea id="outputText" readonly placeholder="변환된 결과가 여기에 표시됩니다."></textarea>
+    </div>
+  </div>
+
+  <button class="btn-submit" onclick="convertText()">변환 실행하기</button>
+
+  <!-- 1. 기존 완성 패턴 도움말 모달 -->
+  <div class="modal-overlay" id="helpModal" onclick="closeModalOnOverlay(event, 'helpModal')">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>
+          <svg viewBox="0 0 16 16"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286zm1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.028-.94-.585 0-1.01.388-1.01.94z"/></svg>
+          자주 쓰는 정규식 패턴 도움말
+        </h3>
+        <button class="close-btn" onclick="closeModal('helpModal')">
+          <svg viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>
+        </button>
+      </div>
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th>목적</th>
+            <th>찾을 패턴 (RegEx)</th>
+            <th>바꿀 내용</th>
+            <th>설명</th>
+            <th>적용</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>[{{user}}] + 다음 줄</b></td>
+            <td><code>\[\{\{user\}\}\]\s*\n.*</code></td>
+            <td><i>(빈칸)</i></td>
+            <td><code>[{{user}}]</code> 문구부터 바로 다음 줄 문장까지 삭제</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('\\[\\{\\{user\\}\\}\\]\\s*\\n.*', '')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>[항목 1] 형태 치환</b></td>
+            <td><code>\[항목\s*\d+\]</code></td>
+            <td><code>[항목]</code></td>
+            <td><code>[항목1]</code>, <code>[항목 1]</code> 등 공백과 숫자 유무에 관계없이 <code>[항목]</code>으로 변경</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('\\[항목\\s*\\d+\\]', '[항목]')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>괄호 안 모든 숫자</b></td>
+            <td><code>\[\d+\]</code></td>
+            <td><i>(빈칸)</i></td>
+            <td><code>[1]</code>, <code>[123]</code> 등 대괄호 안 숫자 삭제</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('\\[\\d+\\]', '')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>한글 뒤 붙은 숫자</b></td>
+            <td><code>[가-힣]+\s*\d+</code></td>
+            <td><i>(빈칸)</i></td>
+            <td><code>스테이지 1</code>, <code>라운드12</code> 등 한글 뒤 숫자 제거</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('[가-힣]+\\s*\\d+', '')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>특수문자 제거</b></td>
+            <td><code>[^\w\s가-힣]</code></td>
+            <td><i>(빈칸)</i></td>
+            <td><code>!@#$%^&*</code> 등 문자/숫자/공백 제외 모든 기호 제거</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('[^\\w\\s가-힣]', '')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>연속 빈 줄 1개로 정리</b></td>
+            <td><code>(\r?\n){3,}</code></td>
+            <td><code>\n\n</code></td>
+            <td>3번 이상 친 엔터를 2번(빈 줄 1개)으로 축소</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('(\\r?\\n){3,}', '\\n\\n')">적용</button></td>
+          </tr>
+          <tr>
+            <td><b>연속 띄어쓰기 정리</b></td>
+            <td><code>\s+</code></td>
+            <td><code> </code></td>
+            <td>2칸 이상 연속된 공백을 1칸 공백으로 축소</td>
+            <td><button class="btn-apply-guide" onclick="applyAndClose('\\s+', ' ')">적용</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. 신규 정규식 필수 기호 모달 (줄바꿈 방지 적용) -->
+  <div class="modal-overlay" id="bulbModal" onclick="closeModalOnOverlay(event, 'bulbModal')">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>
+          <svg viewBox="0 0 16 16"><path d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13a.5.5 0 0 1 0 1 .5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1 0-1 .5.5 0 0 1 0-1 .5.5 0 0 1-.46-.302l-.761-1.77a1.964 1.964 0 0 0-.453-.618A5.984 5.984 0 0 1 2 6zm6-5a5 5 0 0 0-3.479 8.592c.263.254.483.525.64.815l.72 1.674h4.238l.72-1.674c.157-.29.377-.561.64-.815A5 5 0 0 0 8 1z"/></svg>
+          정규식 필수 기호 & 활용 예시
+        </h3>
+        <button class="close-btn" onclick="closeModal('bulbModal')">
+          <svg viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>
+        </button>
+      </div>
+      <div class="cheat-grid">
+        <div class="cheat-item">
+          <code>\d</code>
+          <span class="cheat-desc">숫자 1개</span>
+          <span class="cheat-ex"><code>버전\d</code> ➔ 버전1, 버전2</span>
+        </div>
+        <div class="cheat-item">
+          <code>\s</code>
+          <span class="cheat-desc">공백 (띄어쓰기)</span>
+          <span class="cheat-ex"><code>\s+</code> ➔ 연속 공백 정리</span>
+        </div>
+        <div class="cheat-item">
+          <code>\n</code>
+          <span class="cheat-desc">줄바꿈 (엔터)</span>
+          <span class="cheat-ex"><code>\n+</code> ➔ 모든 빈 줄 제거</span>
+        </div>
+        <div class="cheat-item">
+          <code>.</code>
+          <span class="cheat-desc">아무 글자 1개</span>
+          <span class="cheat-ex"><code>가.다</code> ➔ 가나다, 가다다</span>
+        </div>
+        <div class="cheat-item">
+          <code>*</code>
+          <span class="cheat-desc">0개 이상 반복</span>
+          <span class="cheat-ex"><code>\s*</code> ➔ 공백 유무 무관</span>
+        </div>
+        <div class="cheat-item">
+          <code>+</code>
+          <span class="cheat-desc">1개 이상 반복</span>
+          <span class="cheat-ex"><code>\d+</code> ➔ 연속된 모든 숫자</span>
+        </div>
+        <div class="cheat-item">
+          <code>.*</code>
+          <span class="cheat-desc">줄 끝까지 전체</span>
+          <span class="cheat-ex"><code>#.*</code> ➔ #부터 줄 끝까지</span>
+        </div>
+        <div class="cheat-item">
+          <code>\기호</code>
+          <span class="cheat-desc">기호 자체 지정</span>
+          <span class="cheat-ex"><code>\[</code>, <code>\]</code> ➔ 대괄호 [ ] 지정</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let savedPresets = [];
+    let isRegexGuideVisible = true;
+
+    window.onload = function() {
+      loadPresets();
+      addRule('\\[항목\\s*\\d+\\]', '[항목]');
+    };
+
+    function openHelpModal() {
+      document.getElementById('helpModal').style.display = 'flex';
+    }
+
+    function openBulbModal() {
+      document.getElementById('bulbModal').style.display = 'flex';
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+    function closeModalOnOverlay(event, modalId) {
+      if (event.target === document.getElementById(modalId)) {
+        closeModal(modalId);
+      }
+    }
+
+    function applyAndClose(findVal, replaceVal) {
+      addRule(findVal, replaceVal);
+      closeModal('helpModal');
+    }
+
+    function addRule(findVal = '', replaceVal = '') {
+      const container = document.getElementById('rulesContainer');
+      const div = document.createElement('div');
+      div.className = 'rule-item';
+      div.innerHTML = `
+        <input type="text" class="find-input" placeholder="찾을 패턴" value="${findVal}">
+        <span class="arrow">➔</span>
+        <input type="text" class="replace-input" placeholder="바꿀 내용" value="${replaceVal}">
+        <button class="btn-small btn-remove" onclick="removeRule(this)">삭제</button>
+      `;
+      const explanation = document.createElement('p');
+      explanation.className = 'rule-explanation';
+      div.appendChild(explanation);
+      div.querySelector('.find-input').addEventListener('input', () => updateRuleExplanation(div));
+      container.appendChild(div);
+      updateRuleExplanation(div);
+    }
+
+    function setRegexGuideVisibility(isVisible) {
+      isRegexGuideVisible = isVisible;
+      document.querySelectorAll('.rule-item').forEach(updateRuleExplanation);
+    }
+
+    function updateRuleExplanation(ruleEl) {
+      const pattern = ruleEl.querySelector('.find-input').value;
+      const explanation = ruleEl.querySelector('.rule-explanation');
+      explanation.textContent = describeRegex(pattern);
+      explanation.classList.toggle('is-visible', isRegexGuideVisible);
+    }
+
+    function describeRegex(pattern) {
+      if (!pattern) return '찾을 패턴을 입력하면 이곳에 정규식의 뜻을 알려 드립니다.';
+
+      const tokenDescriptions = [];
+      let literal = '';
+      const flushLiteral = () => {
+        if (literal) {
+          tokenDescriptions.push(`문자 "${literal}"`);
+          literal = '';
+        }
+      };
+      const quantifierText = (index) => {
+        const quantifier = pattern[index];
+        if (quantifier === '*') return [' 0개 이상', 1];
+        if (quantifier === '+') return [' 1개 이상', 1];
+        if (quantifier === '?') return [' 0개 또는 1개', 1];
+        const range = pattern.slice(index).match(/^\{(\d+)(,(\d*)?)?\}/);
+        if (range) {
+          const minimum = range[1];
+          const maximum = range[3];
+          return [range[2] ? (maximum ? ` ${minimum}~${maximum}개` : ` ${minimum}개 이상`) : ` ${minimum}개`, range[0].length];
+        }
+        return ['', 0];
+      };
+
+      for (let index = 0; index < pattern.length; index++) {
+        const char = pattern[index];
+        if (char === '\\' && index + 1 < pattern.length) {
+          flushLiteral();
+          const escaped = pattern[++index];
+          const [amount, consumed] = quantifierText(index + 1);
+          const meanings = {
+            s: '공백(띄어쓰기·탭·줄바꿈)',
+            d: '숫자',
+            w: '영문·숫자·밑줄',
+            n: '줄바꿈',
+            t: '탭'
+          };
+          tokenDescriptions.push(meanings[escaped] ? meanings[escaped] + amount : `문자 "${escaped}" 자체` + amount);
+          index += consumed;
+        } else if (char === '[') {
+          flushLiteral();
+          const closingIndex = pattern.indexOf(']', index + 1);
+          if (closingIndex !== -1) {
+            const [amount, consumed] = quantifierText(closingIndex + 1);
+            tokenDescriptions.push(`대괄호 안의 문자 (${pattern.slice(index + 1, closingIndex)}) 중 하나` + amount);
+            index = closingIndex + consumed;
+          } else {
+            literal += char;
+          }
+        } else if (char === '.') {
+          flushLiteral();
+          const [amount, consumed] = quantifierText(index + 1);
+          tokenDescriptions.push('아무 글자' + amount);
+          index += consumed;
+        } else if (char === '^') {
+          flushLiteral();
+          tokenDescriptions.push('줄의 시작');
+        } else if (char === '$') {
+          flushLiteral();
+          tokenDescriptions.push('줄의 끝');
+        } else if (char === '(' || char === ')') {
+          flushLiteral();
+          tokenDescriptions.push(char === '(' ? '묶음 시작' : '묶음 끝');
+        } else if (char === '|') {
+          flushLiteral();
+          tokenDescriptions.push('또는');
+        } else {
+          literal += char;
+        }
+      }
+      flushLiteral();
+
+      try {
+        new RegExp(pattern);
+      } catch {
+        return '정규식 형식이 아직 완성되지 않았습니다. 입력을 확인해 주세요.';
+      }
+      return '정규식 해석: ' + tokenDescriptions.join(' → ');
+    }
+
+    function removeRule(btn) {
+      btn.parentElement.remove();
+    }
+
+    function loadPresets() {
+      const stored = localStorage.getItem('my_text_rules');
+      if (stored) {
+        savedPresets = JSON.parse(stored);
+      } else {
+        savedPresets = [
+          { find: '\\[항목\\s*\\d+\\]', replace: '[항목]', name: '[항목 숫자] → [항목]' }
+        ];
+      }
+      renderPresets();
+    }
+
+    function renderPresets() {
+      const listEl = document.getElementById('presetList');
+      listEl.innerHTML = '';
+
+      if (savedPresets.length === 0) {
+        listEl.innerHTML = '<span class="empty-msg">저장된 규칙이 없습니다. 자주 쓰는 규칙을 등록해 보세요!</span>';
+        return;
+      }
+
+      savedPresets.forEach((item, index) => {
+        const chip = document.createElement('div');
+        chip.className = 'custom-preset-chip';
+        chip.innerHTML = `
+          <span onclick="applyPreset(${index})">${item.name}</span>
+          <button class="chip-del-btn" onclick="deletePreset(${index}, event)">
+            <svg viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>
+          </button>
+        `;
+        listEl.appendChild(chip);
+      });
+    }
+
+    function applyPreset(index) {
+      const preset = savedPresets[index];
+      addRule(preset.find, preset.replace);
+    }
+
+    function deletePreset(index, event) {
+      event.stopPropagation();
+      savedPresets.splice(index, 1);
+      localStorage.setItem('my_text_rules', JSON.stringify(savedPresets));
+      renderPresets();
+    }
+
+    function saveCurrentRules() {
+      const ruleItems = document.querySelectorAll('.rule-item');
+      let addedCount = 0;
+
+      ruleItems.forEach(item => {
+        const findVal = item.querySelector('.find-input').value.trim();
+        const replaceVal = item.querySelector('.replace-input').value;
+
+        if (findVal !== "") {
+          const defaultName = `${findVal} ➔ ${replaceVal || '(삭제)'}`;
+          const customName = prompt(`규칙의 이름을 입력해 주세요:`, defaultName);
+
+          if (customName !== null) {
+            savedPresets.push({
+              find: findVal,
+              replace: replaceVal,
+              name: customName
+            });
+            addedCount++;
+          }
+        }
+      });
+
+      if (addedCount > 0) {
+        localStorage.setItem('my_text_rules', JSON.stringify(savedPresets));
+        renderPresets();
+        alert(`${addedCount}개의 규칙이 성공적으로 저장되었습니다!`);
+      } else {
+        alert('저장할 찾을 패턴이 입력되어 있지 않습니다.');
+      }
+    }
+
+    function convertText() {
+      let text = document.getElementById('inputText').value;
+      const ruleItems = document.querySelectorAll('.rule-item');
+
+      // 1. 사용자 정의 규칙 처리
+      ruleItems.forEach(item => {
+        const findVal = item.querySelector('.find-input').value;
+        const replaceVal = item.querySelector('.replace-input').value;
+
+        if (findVal !== "") {
+          try {
+            const regex = new RegExp(findVal, 'g');
+            text = text.replace(regex, replaceVal);
+          } catch (e) {
+            alert('잘못된 정규식 규칙이 있습니다: ' + findVal);
+          }
+        }
+      });
+
+      // 2. 각 줄 앞뒤 공백 제거
+      if (document.getElementById('trimSpaces').checked) {
+        text = text.split('\n').map(line => line.trim()).join('\n');
+      }
+
+      // 3. 연속된 빈 줄 정리 (엔터 3개 이상 친 걸 엔터 2개로 = 빈 줄 1개 유지)
+      if (document.getElementById('reduceLineBreaks').checked) {
+        text = text.replace(/(\r?\n){3,}/g, "\n\n");
+      }
+
+      // 4. 빈 줄 완전히 없애기 (엔터 2개 이상을 엔터 1개로)
+      if (document.getElementById('removeAllEmptyLines').checked) {
+        text = text.replace(/(\r?\n){2,}/g, "\n");
+      }
+
+      document.getElementById('outputText').value = text;
+    }
+
+    function clearInputText() {
+      document.getElementById('inputText').value = '';
+    }
+
+    function copyOutputText() {
+      const outputEl = document.getElementById('outputText');
+      if (!outputEl.value) {
+        alert('복사할 변환 결과가 없습니다.');
+        return;
+      }
+      navigator.clipboard.writeText(outputEl.value).then(() => {
+        alert('변환 결과가 클립보드에 복사되었습니다!');
+      }).catch(() => {
+        outputEl.select();
+        document.execCommand('copy');
+        alert('변환 결과가 클립보드에 복사되었습니다!');
+      });
+    }
+  </script>
+
+</body>
+</html>
