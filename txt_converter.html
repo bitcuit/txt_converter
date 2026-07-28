@@ -19,7 +19,7 @@
 
     body {
       max-width: 950px;
-      margin: 30px auto;
+      margin: 16px auto 30px;
       padding: 20px;
       background-color: #f8f9fa;
       color: #333;
@@ -221,8 +221,6 @@
       gap: 20px;
       flex-wrap: wrap;
       margin-top: 15px;
-      padding-top: 15px;
-      border-top: 1px solid #e2e8f0;
       font-size: 14px; /* Medium */
     }
     
@@ -653,7 +651,31 @@
     window.onload = function() {
       loadPresets();
       addRule('\\[항목\\s*\\d+\\]', '[항목]');
+      synchronizeTextareaHeights();
     };
+
+    function synchronizeTextareaHeights() {
+      const input = document.getElementById('inputText');
+      const output = document.getElementById('outputText');
+      let isSynchronizing = false;
+
+      const syncHeight = (source, target) => {
+        if (isSynchronizing || source.offsetHeight === target.offsetHeight) return;
+        isSynchronizing = true;
+        target.style.height = `${source.offsetHeight}px`;
+        isSynchronizing = false;
+      };
+
+      const observer = new ResizeObserver(entries => {
+        for (const entry of entries) {
+          if (entry.target === input) syncHeight(input, output);
+          else syncHeight(output, input);
+        }
+      });
+
+      observer.observe(input);
+      observer.observe(output);
+    }
 
     function openHelpModal() {
       document.getElementById('helpModal').style.display = 'flex';
